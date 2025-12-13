@@ -1,0 +1,1 @@
+export type ScanStatus = "pending" | "success" | "error";
