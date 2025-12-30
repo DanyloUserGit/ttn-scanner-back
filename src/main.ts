@@ -8,8 +8,11 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix("api")
   app.enableCors({
-    origin: ["https://ttn-scanner-front.vercel.app"]
+    origin: "*",
+    methods: "GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS",
+    allowedHeaders: "*"
   });
+
 
   app.useGlobalPipes(
     new ValidationPipe({
