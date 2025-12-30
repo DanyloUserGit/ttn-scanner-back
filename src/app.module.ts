@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { SalesdriveModule } from './salesdrive/salesdrive.module';
 import { ScanModule } from './scan/scan.module';
 import { ScheduleModule } from '@nestjs/schedule';
+import { AppController } from './app.controller';
 
 @Module({
   imports: [
@@ -20,9 +21,9 @@ import { ScheduleModule } from '@nestjs/schedule';
       synchronize: true,
     }), CacheModule.register({
       isGlobal: true,
-      ttl: 12 * 3600,
+      ttl: 24 * 3600,
     }), ScanModule, SalesdriveModule],
-  controllers: [],
+  controllers: [AppController],
   providers: [],
 })
 export class AppModule { }
