@@ -15,6 +15,9 @@ export class Scan {
     @Column({ default: 'pending' })
     status: ScanStatus;
 
+    @Column({ default: false })
+    statusTTN: boolean;
+
     @CreateDateColumn()
     createdAt: Date;
 }

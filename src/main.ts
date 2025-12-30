@@ -8,7 +8,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
   app.setGlobalPrefix("api")
   app.enableCors({
-    origin: process.env.ORIGIN || "*"
+    origin: "*"
   })
   app.useGlobalPipes(
     new ValidationPipe({
@@ -20,5 +20,6 @@ async function bootstrap() {
   const port = process.env.PORT ?? 8000;
   await app.listen(port);
   console.log(`Backend started successfully: http://localhost:${port}`)
+  
 }
 bootstrap();

@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Scan } from './entities/scan.entity';
 import { Repository } from 'typeorm';
 import { SalesdriveService } from 'src/salesdrive/salesdrive.service';
+import { logger } from 'src/utils/logger';
 
 @Injectable()
 export class ScanService {
@@ -18,22 +19,49 @@ export class ScanService {
             const { ttn } = body;
 
             const existingScan = await this.scanRepository.findOne({ where: { ttn } });
-            if (existingScan) throw new BadRequestException("TTN has already been scanned")
+            if (existingScan) throw new BadRequestException("ТТН вже у системі")
 
             const scan = this.scanRepository.create({ ttn });
 
             const order = await this.salesdriveService.findOrderByTTN(ttn);
-            if (!order) throw new NotFoundException("Order was not found");
-
-            await this.salesdriveService.updateOrderScanField(order.id, ttn); // or {...order, ttn}
+            if (!order) throw new NotFoundException("Заявку не знайдено");
+            console.log(`orederId: ${order.id}`)
+            scan.orderId = order.id;
+            logger.info('order', order);
+            await this.salesdriveService.updateOrderScanField(order.id, true);
             scan.status = "success";
             await this.scanRepository.save(scan);
             return scan;
         } catch (error) {
+            logger.error(error);
             throw error;
         }
     }
-    async findOnePage(page: number, pageSize = 10) {
+    async receiveScanPovernenna(body: ReceiveScan) {
+        try {
+            const { ttn } = body;
+
+            const existingScan = await this.scanRepository.findOne({ where: { ttn, statusTTN:true } });
+            if (existingScan) throw new BadRequestException("ТТН вже у системі")
+
+            const scan = this.scanRepository.create({ ttn });
+
+            const order = await this.salesdriveService.findOrderByTTN(ttn);
+            if (!order) throw new NotFoundException("Заявку не знайдено");
+            console.log(`orederId: ${order.id}`)
+            scan.orderId = order.id;
+            logger.info('order', order);
+            await this.salesdriveService.updateOrderPovernennaField(order.id, true);
+            scan.status = "success";
+            scan.statusTTN = true;
+            await this.scanRepository.save(scan);
+            return scan;
+        } catch (error) {
+            logger.error(error);
+            throw error;
+        }
+    }
+    async findOnePage(page: number, pageSize = 20) {
         const skip = (page - 1) * pageSize;
 
         const totalCount = await this.scanRepository.count();
