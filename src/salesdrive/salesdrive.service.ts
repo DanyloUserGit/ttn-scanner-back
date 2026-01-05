@@ -121,34 +121,27 @@ export class SalesdriveService {
             const paginationCacheKey = this.getPaginationCacheKey(fromDateStr);
             const dateKey = fromDateStr.slice(0, 10);
 
-            let page1 = await cacheGet<any[]>(dateKey, page1CacheKey);
-            let pagination = await cacheGet<Pagination>(dateKey, paginationCacheKey);
+            // ====== 1️⃣ ЗАВЖДИ ЙДЕМО В API ЗА PAGE 1 ======
+            const response = await axios.get(
+                `${process.env.BASE_URL}/order/list/?page=1&limit=100&filter[orderTime][from]=${encodedFromDate}`,
+                { headers: { 'X-Api-Key': process.env.SALESDRIVE_API_KEY } },
+            );
 
-            if (!page1) {
-                logger.info(`Cache miss page 1`);
+            const page1 = response.data.data;
+            const pagination = response.data.pagination;
 
-                const response = await axios.get(
-                    `${process.env.BASE_URL}/order/list/?page=1&limit=100&filter[orderTime][from]=${encodedFromDate}`,
-                    { headers: { 'X-Api-Key': process.env.SALESDRIVE_API_KEY } },
-                );
-
-                page1 = response.data.data;
-                pagination = response.data.pagination;
-
-                const ttl = this.getTtl(fromDateStr);
-
-                await cacheSet(dateKey, page1CacheKey, page1, ttl);
-                await cacheSet(dateKey, paginationCacheKey, pagination, ttl);
-            } else {
-                logger.info(`Cache hit page 1`);
-            }
-
-            // 🔥 пошук у page 1 (ранній вихід)
-            for (let i = 0; i < (page1 as any[]).length; i++) {
-                if (this.hasTTN((page1 as any[])[i], ttn)) {
-                    return (page1 as any[])[i];
+            // 🔥 одразу шукаємо в свіжих даних
+            for (let i = 0; i < page1.length; i++) {
+                if (this.hasTTN(page1[i], ttn)) {
+                    return page1[i];
                 }
             }
+
+            // ====== 2️⃣ НЕ ЗНАЙШЛИ → ПРАЦЮЄМО З КЕШЕМ ======
+            const ttl = this.getTtl(fromDateStr);
+
+            await cacheSet(dateKey, page1CacheKey, page1, ttl);
+            await cacheSet(dateKey, paginationCacheKey, pagination, ttl);
 
             if (!pagination || pagination.pageCount <= 1) return null;
 
@@ -161,7 +154,6 @@ export class SalesdriveService {
                     let pageData = await cacheGet<any[]>(dateKey, cacheKey);
 
                     if (!pageData) {
-                        // ⏱ delay ТІЛЬКИ якщо реально йдемо в API
                         await delay(6700);
 
                         logger.info(`Cache miss page ${p}`);
@@ -183,7 +175,6 @@ export class SalesdriveService {
                         logger.info(`Cache hit page ${p}`);
                     }
 
-                    // 🔥 пошук без .find + .some
                     for (let i = 0; i < (pageData as any[]).length; i++) {
                         if (this.hasTTN((pageData as any[])[i], ttn)) {
                             return (pageData as any[])[i];
@@ -206,6 +197,7 @@ export class SalesdriveService {
     }
 
 
+
     async updateOrderScanField(orderId: string, value: boolean) {
         try {
             console.log("update")
@@ -224,7 +216,7 @@ export class SalesdriveService {
                         'Content-Type': 'application/json',
                     },
                 },
-            ); 
+            );
             logger.info(res)
         } catch (error: any) {
             logger.error(error?.response?.data || error);
@@ -249,7 +241,7 @@ export class SalesdriveService {
                         'Content-Type': 'application/json',
                     },
                 },
-            ); 
+            );
             logger.info(res)
         } catch (error: any) {
             logger.error(error?.response?.data || error);
