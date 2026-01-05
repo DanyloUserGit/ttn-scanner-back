@@ -117,16 +117,32 @@ export class SalesdriveService {
 
             const encodedFromDate = encodeURIComponent(fromDateStr);
 
+            const fromDateToday = new Date(now);
+            fromDateToday.setDate(fromDate.getDate());
+            fromDateToday.setHours(0, 0, 0, 0);
+
+            const padToday = (n: number) => n.toString().padStart(2, '0');
+
+            const fromDateStrToday =
+                `${fromDateToday.getFullYear()}-` +
+                `${padToday(fromDateToday.getMonth() + 1)}-` +
+                `${padToday(fromDateToday.getDate())} 00:00:00`;
+
+            const encodedFromDateToday = encodeURIComponent(fromDateStrToday);
+
             const page1CacheKey = this.getCacheKey(fromDateStr, 1);
             const paginationCacheKey = this.getPaginationCacheKey(fromDateStr);
             const dateKey = fromDateStr.slice(0, 10);
 
+            logger.info(`Today: ${encodedFromDateToday}`)
+
             // ====== 1️⃣ ЗАВЖДИ ЙДЕМО В API ЗА PAGE 1 ======
             const response = await axios.get(
-                `${process.env.BASE_URL}/order/list/?page=1&limit=100&filter[orderTime][from]=${encodedFromDate}`,
+                `${process.env.BASE_URL}/order/list/?page=1&limit=100&filter[orderTime][from]=${encodedFromDateToday}`,
                 { headers: { 'X-Api-Key': process.env.SALESDRIVE_API_KEY } },
             );
 
+            logger.info(`Page1: ${response.data}`)
             const page1 = response.data.data;
             const pagination = response.data.pagination;
             console.log(page1)
@@ -139,6 +155,7 @@ export class SalesdriveService {
             }
 
             // ====== 2️⃣ НЕ ЗНАЙШЛИ → ПРАЦЮЄМО З КЕШЕМ ======
+            logger.info(`Searching cache`)
             const ttl = this.getTtl(fromDateStr);
 
             await cacheSet(dateKey, page1CacheKey, page1, ttl);
