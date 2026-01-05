@@ -129,6 +129,7 @@ export class SalesdriveService {
 
             const page1 = response.data.data;
             const pagination = response.data.pagination;
+            console.log(page1)
 
             // 🔥 одразу шукаємо в свіжих даних
             for (let i = 0; i < page1.length; i++) {
