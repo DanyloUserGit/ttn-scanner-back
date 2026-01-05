@@ -21,11 +21,11 @@ export class ScanService {
             const existingScan = await this.scanRepository.findOne({ where: { ttn } });
             if (existingScan) throw new BadRequestException("ТТН вже у системі")
 
-            const scan = this.scanRepository.create({ ttn });
 
             const order = await this.salesdriveService.findOrderByTTN(ttn);
             if (!order) throw new NotFoundException("Заявку не знайдено");
             console.log(`orederId: ${order.id}`)
+            const scan = this.scanRepository.create({ ttn });
             scan.orderId = order.id;
             logger.info('order', order);
             await this.salesdriveService.updateOrderScanField(order.id, true);
@@ -41,7 +41,7 @@ export class ScanService {
         try {
             const { ttn } = body;
 
-            const existingScan = await this.scanRepository.findOne({ where: { ttn, statusTTN:true } });
+            const existingScan = await this.scanRepository.findOne({ where: { ttn, statusTTN: true } });
             if (existingScan) throw new BadRequestException("ТТН вже у системі")
 
             const scan = this.scanRepository.create({ ttn });

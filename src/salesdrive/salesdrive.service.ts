@@ -118,7 +118,7 @@ export class SalesdriveService {
             const encodedFromDate = encodeURIComponent(fromDateStr);
 
             const fromDateToday = new Date(now);
-            fromDateToday.setDate(fromDate.getDate());
+            fromDateToday.setDate(fromDateToday.getDate());
             fromDateToday.setHours(0, 0, 0, 0);
 
             const padToday = (n: number) => n.toString().padStart(2, '0');
@@ -142,10 +142,9 @@ export class SalesdriveService {
                 { headers: { 'X-Api-Key': process.env.SALESDRIVE_API_KEY } },
             );
 
-            logger.info(`Page1: ${response.data}`)
+            logger.info(`Page1: ${JSON.stringify(response.data)}`)
             const page1 = response.data.data;
             const pagination = response.data.pagination;
-            console.log(page1)
 
             // 🔥 одразу шукаємо в свіжих даних
             for (let i = 0; i < page1.length; i++) {
@@ -268,8 +267,21 @@ export class SalesdriveService {
     }
     async getOrderList() {
         try {
+            const now = new Date();
+            const fromDateToday = new Date(now);
+            fromDateToday.setDate(fromDateToday.getDate());
+            fromDateToday.setHours(0, 0, 0, 0);
+
+            const padToday = (n: number) => n.toString().padStart(2, '0');
+
+            const fromDateStrToday =
+                `${fromDateToday.getFullYear()}-` +
+                `${padToday(fromDateToday.getMonth() + 1)}-` +
+                `${padToday(fromDateToday.getDate())} 00:00:00`;
+
+            const encodedFromDateToday = encodeURIComponent(fromDateStrToday);
             const orders = await axios.get(
-                `${process.env.BASE_URL}/order/list/`,
+                `${process.env.BASE_URL}/order/list/?page=1&limit=100&filter[orderTime][from]=${encodedFromDateToday}`,
                 {
                     headers: {
                         'X-Api-Key': process.env.SALESDRIVE_API_KEY,
