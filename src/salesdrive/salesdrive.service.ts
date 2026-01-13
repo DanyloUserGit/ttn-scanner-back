@@ -1,11 +1,10 @@
 
 import { Injectable } from '@nestjs/common';
-import axios from 'axios';
-import { Pagination } from 'src/types';
-import { delay } from 'src/utils';
-import { logger } from 'src/utils/logger';
-import { cacheGet, cacheSet } from 'src/utils/file-cache';
 import { Cron } from '@nestjs/schedule';
+import axios from 'axios';
+import { delay } from 'src/utils';
+import { cacheGet, cacheSet } from 'src/utils/file-cache';
+import { logger } from 'src/utils/logger';
 
 @Injectable()
 export class SalesdriveService {
@@ -101,119 +100,119 @@ export class SalesdriveService {
     async findOrderByTTN(ttn: string) {
         if (!ttn?.trim()) return null;
 
-        try {
-            const now = new Date();
+        const now = new Date();
 
-            const fromDate = new Date(now);
-            fromDate.setDate(fromDate.getDate() - 14);
-            fromDate.setHours(0, 0, 0, 0);
+        // ===== dates =====
+        const fromDate = new Date(now);
+        fromDate.setDate(fromDate.getDate() - 14);
+        fromDate.setHours(0, 0, 0, 0);
 
-            const pad = (n: number) => n.toString().padStart(2, '0');
+        const pad = (n: number) => n.toString().padStart(2, '0');
 
-            const fromDateStr =
-                `${fromDate.getFullYear()}-` +
-                `${pad(fromDate.getMonth() + 1)}-` +
-                `${pad(fromDate.getDate())} 00:00:00`;
+        const fromDateStr =
+            `${fromDate.getFullYear()}-` +
+            `${pad(fromDate.getMonth() + 1)}-` +
+            `${pad(fromDate.getDate())} 00:00:00`;
 
-            const encodedFromDate = encodeURIComponent(fromDateStr);
+        const encodedFromDate = encodeURIComponent(fromDateStr);
+        const dateKey = fromDateStr.slice(0, 10);
 
-            const fromDateToday = new Date(now);
-            fromDateToday.setDate(fromDateToday.getDate());
-            fromDateToday.setHours(0, 0, 0, 0);
+        // ===== TODAY =====
+        const today = new Date(now);
+        today.setHours(0, 0, 0, 0);
 
-            const padToday = (n: number) => n.toString().padStart(2, '0');
+        const fromDateStrToday =
+            `${today.getFullYear()}-` +
+            `${pad(today.getMonth() + 1)}-` +
+            `${pad(today.getDate())} 00:00:00`;
 
-            const fromDateStrToday =
-                `${fromDateToday.getFullYear()}-` +
-                `${padToday(fromDateToday.getMonth() + 1)}-` +
-                `${padToday(fromDateToday.getDate())} 00:00:00`;
+        const encodedFromDateToday = encodeURIComponent(fromDateStrToday);
 
-            const encodedFromDateToday = encodeURIComponent(fromDateStrToday);
+        // ===== CACHE KEYS =====
+        const page1CacheKey = this.getCacheKey(fromDateStr, 1);
+        const paginationCacheKey = this.getPaginationCacheKey(fromDateStr);
 
-            const page1CacheKey = this.getCacheKey(fromDateStr, 1);
-            const paginationCacheKey = this.getPaginationCacheKey(fromDateStr);
-            const dateKey = fromDateStr.slice(0, 10);
+        // =====================================================
+        // 1️⃣ API — PAGE 1 (TODAY)
+        // =====================================================
+        const page1Response = await axios.get(
+            `${process.env.BASE_URL}/order/list/?page=1&limit=100&filter[orderTime][from]=${encodedFromDateToday}`,
+            { headers: { 'X-Api-Key': process.env.SALESDRIVE_API_KEY } },
+        );
 
-            logger.info(`Today: ${encodedFromDateToday}`)
+        const page1 = page1Response.data.data;
+        const pagination = page1Response.data.pagination;
 
-            // ====== 1️⃣ ЗАВЖДИ ЙДЕМО В API ЗА PAGE 1 ======
-            const response = await axios.get(
-                `${process.env.BASE_URL}/order/list/?page=1&limit=100&filter[orderTime][from]=${encodedFromDateToday}`,
-                { headers: { 'X-Api-Key': process.env.SALESDRIVE_API_KEY } },
-            );
-
-            logger.info(`Page1: ${JSON.stringify(response.data)}`)
-            const page1 = response.data.data;
-            const pagination = response.data.pagination;
-
-            // 🔥 одразу шукаємо в свіжих даних
-            for (let i = 0; i < page1.length; i++) {
-                if (this.hasTTN(page1[i], ttn)) {
-                    return page1[i];
-                }
+        for (const order of page1) {
+            if (this.hasTTN(order, ttn)) {
+                return order;
             }
-
-            // ====== 2️⃣ НЕ ЗНАЙШЛИ → ПРАЦЮЄМО З КЕШЕМ ======
-            logger.info(`Searching cache`)
-            const ttl = this.getTtl(fromDateStr);
-
-            await cacheSet(dateKey, page1CacheKey, page1, ttl);
-            await cacheSet(dateKey, paginationCacheKey, pagination, ttl);
-
-            if (!pagination || pagination.pageCount <= 1) return null;
-
-            logger.info(`Total pages to check: ${pagination.pageCount}`);
-
-            // ---------- OTHER PAGES ----------
-            for (let p = 2; p <= pagination.pageCount; p++) {
-                try {
-                    const cacheKey = this.getCacheKey(fromDateStr, p);
-                    let pageData = await cacheGet<any[]>(dateKey, cacheKey);
-
-                    if (!pageData) {
-                        await delay(6700);
-
-                        logger.info(`Cache miss page ${p}`);
-
-                        const response = await axios.get(
-                            `${process.env.BASE_URL}/order/list/?page=${p}&limit=100&filter[orderTime][from]=${encodedFromDate}`,
-                            { headers: { 'X-Api-Key': process.env.SALESDRIVE_API_KEY } },
-                        );
-
-                        pageData = response.data.data;
-
-                        await cacheSet(
-                            dateKey,
-                            cacheKey,
-                            pageData,
-                            this.getTtl(fromDateStr),
-                        );
-                    } else {
-                        logger.info(`Cache hit page ${p}`);
-                    }
-
-                    for (let i = 0; i < (pageData as any[]).length; i++) {
-                        if (this.hasTTN((pageData as any[])[i], ttn)) {
-                            return (pageData as any[])[i];
-                        }
-                    }
-                } catch (e) {
-                    if (e.response?.status === 400) {
-                        logger.warn(`SalesDrive stopped pagination at page ${p}`);
-                        break;
-                    }
-                    throw e;
-                }
-            }
-
-            return null;
-        } catch (error) {
-            logger.error(error);
-            throw error;
         }
+
+        // cache fresh page 1
+        const ttl = this.getTtl(fromDateStr);
+        await cacheSet(dateKey, page1CacheKey, page1, ttl);
+
+        // =====================================================
+        // 2️⃣ CACHE — OTHER PAGES
+        // =====================================================
+        const cachedPagination =
+            (await cacheGet<any>(dateKey, paginationCacheKey)) || pagination;
+
+        if (!cachedPagination || cachedPagination.pageCount <= 1) {
+            return null;
+        }
+
+        for (let p = 2; p <= cachedPagination.pageCount; p++) {
+            const cacheKey = this.getCacheKey(fromDateStr, p);
+            const cachedPage = await cacheGet<any[]>(dateKey, cacheKey);
+
+            logger.info(`[TTN SEARCH] cache hit page ${p}`);
+
+            if (cachedPage) {
+                for (const order of cachedPage) {
+                    if (this.hasTTN(order, ttn)) {
+                        return order;
+                    }
+                }
+            }
+        }
+
+        // =====================================================
+        // 3️⃣ API — REFRESH CACHE (RATE LIMITED)
+        // =====================================================
+        for (let p = 2; p <= 7; p++) {
+            await delay(6700); // <= 9 requests/min
+
+            try {
+                const res = await axios.get(
+                    `${process.env.BASE_URL}/order/list/?page=${p}&limit=100&filter[orderTime][from]=${encodedFromDate}`,
+                    { headers: { 'X-Api-Key': process.env.SALESDRIVE_API_KEY } },
+                );
+
+                const pageData = res.data.data;
+                logger.info(`[TTN SEARCH] Fetched page ${p} from API`);
+                // 🔥 ОНОВЛЮЄМО кеш завжди
+                const cacheKey = this.getCacheKey(fromDateStr, p);
+                await cacheSet(dateKey, cacheKey, pageData, ttl);
+
+                // 🔍 одразу шукаємо ТТН
+                for (const order of pageData) {
+                    if (this.hasTTN(order, ttn)) {
+                        return order;
+                    }
+                }
+            } catch (e: any) {
+                if (e.response?.status === 400) {
+                    break;
+                }
+                throw e;
+            }
+        }
+
+
+        return null;
     }
-
-
 
     async updateOrderScanField(orderId: string, value: boolean) {
         try {
