@@ -181,7 +181,7 @@ export class SalesdriveService {
         // =====================================================
         // 3️⃣ API — REFRESH CACHE (RATE LIMITED)
         // =====================================================
-        for (let p = 2; p <= 7; p++) {
+        for (let p = 2; p <= 5; p++) {
             await delay(6700); // <= 9 requests/min
 
             try {
@@ -210,8 +210,8 @@ export class SalesdriveService {
             }
         }
 
-
-        return null;
+        const order = {id: null};
+        return order;
     }
 
     async updateOrderScanField(orderId: string, value: boolean) {
