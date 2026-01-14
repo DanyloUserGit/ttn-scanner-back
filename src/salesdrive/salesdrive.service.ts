@@ -182,7 +182,7 @@ export class SalesdriveService {
         // 3️⃣ API — REFRESH CACHE (RATE LIMITED)
         // =====================================================
         for (let p = 2; p <= 5; p++) {
-            await delay(6700); // <= 9 requests/min
+            await delay(4450); // <= 9 requests/min
 
             try {
                 const res = await axios.get(
