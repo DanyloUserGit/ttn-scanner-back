@@ -51,7 +51,7 @@ export class ScanService {
             console.log(`orederId: ${order.id}`)
             scan.orderId = order.id;
             logger.info('order', order);
-            await this.salesdriveService.updateOrderPovernennaField(order.id, true);
+            if(order.id) await this.salesdriveService.updateOrderPovernennaField(order.id, true);
             scan.status = "success";
             scan.statusTTN = true;
             await this.scanRepository.save(scan);
