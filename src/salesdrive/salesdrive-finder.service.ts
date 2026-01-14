@@ -65,7 +65,7 @@ export class SalesdriveFinderService {
     // 🔥 CRON — ЄДИНЕ МІСЦЕ, ДЕ Є API
     // =====================================================
 
-    @Cron('*/3 * * * *') // кожні 2 хв
+    @Cron('*/32 8-23 * * *')
     async warmCache() {
         if (this.warmed) return;
         this.warmed = true;
