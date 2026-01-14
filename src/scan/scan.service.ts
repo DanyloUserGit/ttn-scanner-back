@@ -5,6 +5,7 @@ import { Scan } from './entities/scan.entity';
 import { Repository } from 'typeorm';
 import { SalesdriveService } from 'src/salesdrive/salesdrive.service';
 import { logger } from 'src/utils/logger';
+import { SalesdriveFinderService } from 'src/salesdrive/salesdrive-finder.service';
 
 @Injectable()
 export class ScanService {
@@ -12,6 +13,7 @@ export class ScanService {
         @InjectRepository(Scan)
         private readonly scanRepository: Repository<Scan>,
         private readonly salesdriveService: SalesdriveService,
+         private readonly salesdriveServiceFinder: SalesdriveFinderService,
     ) { }
 
     async receiveScan(body: ReceiveScan) {
@@ -22,7 +24,7 @@ export class ScanService {
             if (existingScan) throw new BadRequestException("ТТН вже у системі")
 
 
-            const order = await this.salesdriveService.findOrderByTTN(ttn);
+            const order = await this.salesdriveServiceFinder.findOrderByTTN(ttn);
             if (!order) throw new NotFoundException("Заявку не знайдено");
             console.log(`orederId: ${order.id}`)
             const scan = this.scanRepository.create({ ttn });
@@ -46,7 +48,7 @@ export class ScanService {
 
             const scan = this.scanRepository.create({ ttn });
 
-            const order = await this.salesdriveService.findOrderByTTN(ttn);
+            const order = await this.salesdriveServiceFinder.findOrderByTTN(ttn);
             if (!order) throw new NotFoundException("Заявку не знайдено");
             console.log(`orederId: ${order.id}`)
             scan.orderId = order.id;

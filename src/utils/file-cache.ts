@@ -39,7 +39,6 @@ export async function cacheGet<T>(
   }
 }
 function safeKey(key: string) {
-  // ❗ прибрали :
   return key.replace(/[^a-z0-9_-]/gi, '_');
 }
 
@@ -50,8 +49,6 @@ export async function cacheSet<T>(
   ttlSeconds: number,
 ) {
   const dir = path.join(TMP_DIR, dateKey);
-
-  // ✅ гарантія, навіть при race condition
   await fs.promises.mkdir(dir, { recursive: true });
 
   const file = path.join(dir, `${safeKey(key)}.json`);

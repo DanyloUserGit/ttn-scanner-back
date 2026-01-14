@@ -4,6 +4,7 @@ import { Cron } from '@nestjs/schedule';
 import axios from 'axios';
 import { delay } from 'src/utils';
 import { cacheGet, cacheSet } from 'src/utils/file-cache';
+import { salesDriveLimiter } from 'src/utils/limiter';
 import { logger } from 'src/utils/logger';
 
 @Injectable()
@@ -135,6 +136,7 @@ export class SalesdriveService {
         // =====================================================
         // 1️⃣ API — PAGE 1 (TODAY)
         // =====================================================
+        await salesDriveLimiter.acquire();
         const page1Response = await axios.get(
             `${process.env.BASE_URL}/order/list/?page=1&limit=100&filter[orderTime][from]=${encodedFromDateToday}`,
             { headers: { 'X-Api-Key': process.env.SALESDRIVE_API_KEY } },
@@ -181,10 +183,11 @@ export class SalesdriveService {
         // =====================================================
         // 3️⃣ API — REFRESH CACHE (RATE LIMITED)
         // =====================================================
-        for (let p = 2; p <= 5; p++) {
-            await delay(4450); // <= 9 requests/min
+        for (let p = 2; p <= 4; p++) {
+            await delay(2225); 
 
             try {
+                await salesDriveLimiter.acquire();
                 const res = await axios.get(
                     `${process.env.BASE_URL}/order/list/?page=${p}&limit=100&filter[orderTime][from]=${encodedFromDate}`,
                     { headers: { 'X-Api-Key': process.env.SALESDRIVE_API_KEY } },
