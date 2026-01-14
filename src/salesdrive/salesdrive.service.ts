@@ -10,11 +10,11 @@ import { logger } from 'src/utils/logger';
 @Injectable()
 export class SalesdriveService {
 
-    @Cron('05 00 * * *')
-    async handleWarmup() {
-        console.log('CRON WORKS', new Date().toISOString());
-        await this.warmOrdersCache();
-    }
+    // @Cron('05 00 * * *')
+    // async handleWarmup() {
+    //     console.log('CRON WORKS', new Date().toISOString());
+    //     await this.warmOrdersCache();
+    // }
 
     private getCacheKey(fromDateStr: string, page: number): string {
         return `salesdrive:orders:${fromDateStr}:page:${page}:limit:100`;
