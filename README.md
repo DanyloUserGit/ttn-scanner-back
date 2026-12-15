@@ -2,7 +2,7 @@
 
 REST API for a warehouse parcel-scanning station. An operator scans a Nova Poshta waybill (TTN) barcode, the service finds the matching order in **SalesDrive CRM**, marks it as scanned in the CRM and stores the scan in PostgreSQL. Built for a real e-commerce warehouse.
 
-Frontend: [ttn-scanner-front](https://github.com/DanyloUserGit/ttn-scanner-front)
+Frontend: [ttn-scanner-front](https://github.com/danylo-manuliak/ttn-scanner-front)
 
 ## Features
 
