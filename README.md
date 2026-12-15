@@ -1,98 +1,69 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# TTN Scanner — Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+REST API for a warehouse parcel-scanning station. An operator scans a Nova Poshta waybill (TTN) barcode, the service finds the matching order in **SalesDrive CRM**, marks it as scanned in the CRM and stores the scan in PostgreSQL. Built for a real e-commerce warehouse.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Frontend: [ttn-scanner-front](https://github.com/DanyloUserGit/ttn-scanner-front)
 
-## Description
+## Features
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- **Scan → order lookup**: finds the SalesDrive order that contains the scanned TTN and flags it (`skan = 1`) through the SalesDrive API
+- **Returns flow**: a separate endpoint for scanning parcels that come back
+- **Duplicate protection**: a TTN can only be scanned once (unique constraint + explicit check)
+- **Rate-limit aware cache**: SalesDrive allows ~10 requests/min, so a cron job pre-loads the last 14 days of orders page by page into a file cache with adaptive TTL (5 min for today's orders, up to 24 h for older ones). Lookups read the cache instead of hitting the API
+- **Token-bucket limiter** for all outgoing SalesDrive calls
+- Paginated scan history and search by TTN
+- Structured logging (winston)
 
-## Project setup
+## Tech stack
 
-```bash
-$ npm install
+NestJS 11 · TypeScript · TypeORM · PostgreSQL · @nestjs/schedule (cron) · @nestjs/cache-manager · axios · winston
+
+## How it works
+
+```
+Scanner ──POST /api/scan {ttn}──▶ ScanService
+                                   ├─ already scanned? → 400
+                                   ├─ SalesdriveFinderService.findOrderByTTN()  ← file cache
+                                   │      ▲
+                                   │      └─ cron (every 32 min, 08–23): warm cache, 10 req/min limiter
+                                   ├─ SalesDrive API: order.update { skan: 1 }
+                                   └─ save Scan(ttn, orderId, status) → PostgreSQL
 ```
 
-## Compile and run the project
+## API
+
+All routes are prefixed with `/api`.
+
+| Method | Route | Description |
+|---|---|---|
+| `POST` | `/scan` | Register a scan `{ "ttn": "20450..." }` |
+| `POST` | `/scan/povernenna` | Register a return scan |
+| `GET` | `/scan/page/:page` | Scan history, 20 per page |
+| `GET` | `/scan/search?query=` | Search scans by TTN |
+| `GET` | `/scan/:ttn` | Get one scan |
+| `GET` | `/salesdrive/orders` | Cached order list |
+| `GET` | `/salesdrive/ordersByTTN/:ttn` | Find an order by TTN |
+| `GET` | `/health` | Health check |
+
+## Getting started
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npm install
+# create a .env file with the variables below
+npm run start:dev      # http://localhost:8000/api
 ```
 
-## Run tests
+### Environment variables
 
-```bash
-# unit tests
-$ npm run test
+| Variable | Description |
+|---|---|
+| `PORT` | HTTP port (default `8000`) |
+| `POSTGRES_HOST`, `POSTGRES_PORT`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | PostgreSQL connection |
+| `SALESDRIVE_API_KEY` | SalesDrive API key |
+| `BASE_URL` | SalesDrive API base URL (`https://<account>.salesdrive.me/api`) |
 
-# e2e tests
-$ npm run test:e2e
+## Scripts
 
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+- `npm run start:dev`: dev server with watch
+- `npm run build && npm run start:prod`: production build
+- `npm run lint` / `npm run format`
