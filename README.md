@@ -49,7 +49,7 @@ All routes are prefixed with `/api`.
 
 ```bash
 npm install
-# create a .env file with the variables below
+cp .env.example .env   # fill in the values
 npm run start:dev      # http://localhost:8000/api
 ```
 
